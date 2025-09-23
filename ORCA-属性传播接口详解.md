@@ -198,10 +198,29 @@ CEnfdDistribution *Ped(...)
 
 ## 总结
 
-这4个接口构成了ORCA属性传播系统的核心，通过它们：
+基于匈牙利命名法，前缀表示返回类型：
 
-1. **确保查询正确性** - 通过属性传播保证执行语义正确
-2. **优化执行性能** - 通过多种优化请求探索最优执行策略
-3. **支持复杂操作** - 处理各种连接类型和特殊操作符需求
-4. **维护系统稳定** - 通过清晰的接口定义减少错误
+  1. PdsRequired()
+    - P = Pointer (指针)
+    - ds = Distribution Spec (分布规格)
+    - Required = 表示计算要求
+    - 完整含义：Pointer to Distribution Spec Required
+    - 返回类型：CDistributionSpec *
+  2. Ped()
+    - P = Pointer (指针)
+    - ed = Enforced Distribution (强制分布)
+    - 完整含义：Pointer to Enforced distribution
+    - 返回类型：CEnfdDistribution *
+  3. PosRequired()
+    - P = Pointer (指针)
+    - os = Order Spec (排序规格)
+    - Required = 表示计算要求
+    - 完整含义：Pointer to Order Spec Required
+    - 返回类型：COrderSpec *
+  4. PrsRequired()
+    - P = Pointer (指针)
+    - rs = Rewindability Spec (可重复扫描规格)
+    - Required = 表示计算要求
+    - 完整含义：Pointer to Rewindability Spec Required
+    - 返回类型：CRewindabilitySpec *
 
