@@ -200,27 +200,9 @@ CEnfdDistribution *Ped(...)
 
 基于匈牙利命名法，前缀表示返回类型：
 
-  1. PdsRequired()
-    - P = Pointer (指针)
-    - ds = Distribution Spec (分布规格)
-    - Required = 表示计算要求
-    - 完整含义：Pointer to Distribution Spec Required
-    - 返回类型：CDistributionSpec *
-  2. Ped()
-    - P = Pointer (指针)
-    - ed = Enforced Distribution (强制分布)
-    - 完整含义：Pointer to Enforced distribution
-    - 返回类型：CEnfdDistribution *
-  3. PosRequired()
-    - P = Pointer (指针)
-    - os = Order Spec (排序规格)
-    - Required = 表示计算要求
-    - 完整含义：Pointer to Order Spec Required
-    - 返回类型：COrderSpec *
-  4. PrsRequired()
-    - P = Pointer (指针)
-    - rs = Rewindability Spec (可重复扫描规格)
-    - Required = 表示计算要求
-    - 完整含义：Pointer to Rewindability Spec Required
-    - 返回类型：CRewindabilitySpec *
-
+| 函数名         | 前缀解析                      | 含义说明                         | 返回类型            |
+|----------------|-------------------------------|----------------------------------|---------------------|
+| **PdsRequired()** | `P` = Pointer (指针)<br>`ds` = Distribution Spec (分布规格)<br>`Required` = 表示计算要求 | Pointer to Distribution Spec Required | `CDistributionSpec *` |
+| **Ped()**        | `P` = Pointer (指针)<br>`ed` = Enforced Distribution (强制分布) | Pointer to Enforced distribution      | `CEnfdDistribution *` |
+| **PosRequired()**| `P` = Pointer (指针)<br>`os` = Order Spec (排序规格)<br>`Required` = 表示计算要求 | Pointer to Order Spec Required        | `COrderSpec *`       |
+| **PrsRequired()**| `P` = Pointer (指针)<br>`rs` = Rewindability Spec (可重复扫描规格)<br>`Required` = 表示计算要求 | Pointer to Rewindability Spec Required | `CRewindabilitySpec *` |
