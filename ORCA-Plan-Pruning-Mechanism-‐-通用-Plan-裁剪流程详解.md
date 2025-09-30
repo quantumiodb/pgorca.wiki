@@ -1108,43 +1108,8 @@ SET optimizer_search_strategy_path = 'exhaust';
 SET optimizer_force_multistage_agg = on;
 ```
 
-#### 2.3 改写查询
 
-```sql
--- 原查询：复杂 OR 条件（只能用 NLJoin）
-SELECT * FROM r, s WHERE r.a < s.c OR r.a > s.c;
-
--- 改写：拆分为 UNION
-SELECT * FROM r, s WHERE r.a < s.c
-UNION ALL
-SELECT * FROM r, s WHERE r.a > s.c AND r.a >= s.c;  -- 避免重复
-```
-
-### 3. 性能优化建议
-
-#### 3.1 合理使用并行
-
-```sql
--- 对于小表，不使用并行扫描
-CREATE TABLE small_table (...);
-ALTER TABLE small_table SET (parallel_workers = 0);
-
--- 对于大表，显式设置 worker 数量
-CREATE TABLE large_table (...);
-ALTER TABLE large_table SET (parallel_workers = 4);
-```
-
-#### 3.2 索引优化
-
-```sql
--- 使用 Index NLJoin 代替 Parallel TableScan
-CREATE INDEX idx_s_c ON s(c);
-
--- ORCA 可能选择 IndexNLJoin，避免 Motion
-SELECT * FROM r, s WHERE r.a = s.c;
-```
-
-#### 3.3 统计信息
+#### 3.1 统计信息
 
 ```sql
 -- 确保统计信息准确
@@ -1195,49 +1160,7 @@ ERROR: Falling back to Postgres-based planner because no plan has been
 - 尝试禁用并行执行
 - 简化查询或改写
 
-#### 问题 2：Worker 数量冲突
 
-**症状**：
-```
--- MEMO 显示多个 WORKER_RANDOM 但 worker 数量不同
-Group 0: WORKER_RANDOM[workers=2]
-Group 1: WORKER_RANDOM[workers=4]
-```
-
-**诊断**：
-1. 确认两个表的 `parallel_workers` 设置
-2. 查看 ParallelTableScan 的生成逻辑
-
-**解决**：
-```sql
--- 统一 worker 数量
-ALTER TABLE r SET (parallel_workers = 2);
-ALTER TABLE s SET (parallel_workers = 2);
-```
-
-#### 问题 3：代价计算异常
-
-**症状**：
-```
--- 明明有更好的 Plan，但被裁剪了
-```
-
-**诊断**：
-1. 检查统计信息是否准确
-2. 查看 Cost Model 参数
-3. 验证代价计算逻辑
-
-**解决**：
-```sql
--- 更新统计信息
-ANALYZE table_name;
-
--- 调整代价参数
-SET optimizer_segments = 8;
-SET optimizer_nestloop_factor = 1.0;
-```
-
----
 
 ## 总结
 
@@ -1276,23 +1199,8 @@ ORCA 的 Plan 裁剪机制是一个**多层次、多维度**的复杂系统：
 3. 检查 Required vs Derived Properties 的匹配
 4. 使用 GDB 在关键函数设置断点
 
-### 优化方向
-
-1. 放松 Worker 数量的硬约束
-2. 改进 NO-MOTION 约束的处理
-3. 增强代价估算的准确性
-4. 提供更好的错误诊断信息
-
 ---
 
-## 参考资料
-
-- [ORCA Parallel Plan Implementation](orca-parallel-plan-implementation.md)
-- [ORCA Distribution Spec Analysis](gporca-distribution-mismatch-motion-example.md)
-- [ORCA Worker Random Distribution Issue](orca-worker-random-distribution-compatibility-issue.md)
-- [Cloudberry Parallel Execution Analysis](cloudberry-parallel-execution-analysis.md)
-
----
 
 **文档版本**: 1.0
 **最后更新**: 2025-09-30
