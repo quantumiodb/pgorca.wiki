@@ -11,18 +11,19 @@
 
 ### 主要满足性矩阵
 
-| 派生分布 ↓ \ 要求分布 → | Hashed | Singleton | StrictSingleton | Random | Replicated | Any | NonSingleton | NonReplicated |
-|:----------------------|:------:|:---------:|:---------------:|:------:|:----------:|:---:|:------------:|:-------------:|
-| **Hashed** | ⚠️ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ |
-| **Singleton** | ⚠️ | ⚠️ | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
-| **StrictSingleton** | ❌ | ⚠️ | ⚠️ | ❌ | ❌ | ✅ | ❌ | ✅ |
-| **Random** | ❌ | ❌ | ❌ | ⚠️ | ❌ | ✅ | ✅ | ✅ |
-| **StrictReplicated** | ❌ | ⚠️ | ❌ | ❌ | ✅ | ✅ | ⚠️ | ❌ |
-| **TaintedReplicated** | ❌ | ⚠️ | ❌ | ❌ | ✅ | ✅ | ⚠️ | ❌ |
-| **Universal** | ❌ | ✅ | ❌ | ⚠️ | ✅ | ✅ | ❌ | ✅ |
-| **Any** | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
-| **NonSingleton** | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
-| **NonReplicated** | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| 派生分布 ↓ \ 要求分布 → | Hashed | Singleton | StrictSingleton | Random | WorkerRandom | Replicated | Any | NonSingleton | NonReplicated |
+|:----------------------|:------:|:---------:|:---------------:|:------:|:------------:|:----------:|:---:|:------------:|:-------------:|
+| **Hashed** | ⚠️ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ |
+| **Singleton** | ⚠️ | ⚠️ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| **StrictSingleton** | ❌ | ⚠️ | ⚠️ | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| **Random** | ❌ | ❌ | ❌ | ⚠️ | ❌ | ❌ | ✅ | ✅ | ✅ |
+| **WorkerRandom** | ❌ | ❌ | ❌ | ⚠️ | ⚠️ | ❌ | ✅ | ✅ | ✅ |
+| **StrictReplicated** | ❌ | ⚠️ | ❌ | ❌ | ❌ | ✅ | ✅ | ⚠️ | ❌ |
+| **TaintedReplicated** | ❌ | ⚠️ | ❌ | ❌ | ❌ | ✅ | ✅ | ⚠️ | ❌ |
+| **Universal** | ❌ | ✅ | ❌ | ⚠️ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Any** | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| **NonSingleton** | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
+| **NonReplicated** | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ | ➖ |
 
 ## 条件满足详解
 
@@ -194,7 +195,151 @@ if (CDistributionSpec::EdtRandom == pds->Edt() &&
 
 ---
 
+### WorkerRandom → Random ⚠️
+- **满足条件**: 基础 segment 分布必须满足要求，且重复敏感性兼容
+- **原因**: Worker 级别的随机分布仍然是随机的，只是在节点内进一步分区
+- **检查逻辑**:
+  1. 基础分布 (`m_pdsSegmentBase`) 必须满足 Random 要求
+  2. 重复敏感性规则同 Random → Random
+- **代码位置**: [CDistributionSpecWorkerRandom.cpp:151-160](../src/backend/gporca/libgpopt/src/base/CDistributionSpecWorkerRandom.cpp#L151)
+
+```cpp
+if (EdtRandom == pds->Edt()) {
+    const CDistributionSpecRandom *pdsRandom = CDistributionSpecRandom::PdsConvert(pds);
+
+    // Worker 级别可以满足 segment 级别要求，如果基础 segment 分布满足它
+    return (nullptr != m_pdsSegmentBase &&
+            m_pdsSegmentBase->FSatisfies(pds) &&
+            (IsDuplicateSensitive() || !pdsRandom->IsDuplicateSensitive()));
+}
+```
+
+---
+
+### WorkerRandom → WorkerRandom ⚠️
+- **满足条件**: Worker 数量必须相同，基础分布兼容，重复敏感性兼容
+- **检查逻辑**:
+  1. `m_ulWorkers` 必须相等
+  2. 基础 segment 分布必须兼容
+  3. 重复敏感性规则同 Random
+- **代码位置**: [CDistributionSpecWorkerRandom.cpp:139-150](../src/backend/gporca/libgpopt/src/base/CDistributionSpecWorkerRandom.cpp#L139)
+
+```cpp
+if (EdtWorkerRandom == pds->Edt()) {
+    const CDistributionSpecWorkerRandom *pdsWorkerRandom =
+        CDistributionSpecWorkerRandom::PdsConvert(pds);
+
+    // Worker 级别满足另一个 worker 级别需要相同 worker 数量且基础 segment 分布兼容
+    return (m_ulWorkers == pdsWorkerRandom->m_ulWorkers &&
+            (nullptr == m_pdsSegmentBase || nullptr == pdsWorkerRandom->m_pdsSegmentBase ||
+             m_pdsSegmentBase->FSatisfies(pdsWorkerRandom->m_pdsSegmentBase)) &&
+            (IsDuplicateSensitive() || !pdsWorkerRandom->IsDuplicateSensitive()));
+}
+```
+
+---
+
 ## 特殊分布类型的满足性
+
+### EdtWorkerRandom (Worker 随机分布)
+
+**概念**: 在每个 segment 内，数据在并行 worker 之间随机分布。这是**两级并行性**:
+1. **Segment 级别**: 数据跨 segment 分布(基础分布)
+2. **Worker 级别**: 每个 segment 内数据跨 worker 分布
+
+**关键属性**:
+- `m_ulWorkers`: Worker 数量
+- `m_pdsSegmentBase`: 基础 segment 级别分布(通常是 Random 或 Hashed)
+- `m_is_duplicate_sensitive`: 继承自 `CDistributionSpecRandom`
+
+**满足性规则**:
+
+| 要求分布 | 是否满足? | 条件 |
+|---------|---------|------|
+| `EdtWorkerRandom` | ⚠️ 条件满足 | Worker 数量相同 + 基础分布兼容 + 重复敏感性兼容 |
+| `EdtRandom` | ⚠️ 条件满足 | 基础分布满足 Random + 重复敏感性兼容 |
+| `EdtAny` | ✅ 总是满足 | 接受任何分布 |
+| `EdtNonSingleton` | ✅ 总是满足 | WorkerRandom 是分区的 |
+| `EdtNonReplicated` | ✅ 总是满足 | WorkerRandom 不是复制的 |
+| 其他 | ❌ 不满足 | Hashed, Singleton, Replicated 等 |
+
+**代码逻辑** ([CDistributionSpecWorkerRandom.cpp:131-165](../src/backend/gporca/libgpopt/src/base/CDistributionSpecWorkerRandom.cpp#L131)):
+```cpp
+BOOL CDistributionSpecWorkerRandom::FSatisfies(const CDistributionSpec *pds) const {
+    if (Matches(pds)) {
+        return true;  // 精确匹配
+    }
+
+    if (EdtWorkerRandom == pds->Edt()) {
+        // Worker → Worker: 检查 worker 数量和基础分布
+        const CDistributionSpecWorkerRandom *pdsWorkerRandom =
+            CDistributionSpecWorkerRandom::PdsConvert(pds);
+
+        return (m_ulWorkers == pdsWorkerRandom->m_ulWorkers &&
+                (nullptr == m_pdsSegmentBase || nullptr == pdsWorkerRandom->m_pdsSegmentBase ||
+                 m_pdsSegmentBase->FSatisfies(pdsWorkerRandom->m_pdsSegmentBase)) &&
+                (IsDuplicateSensitive() || !pdsWorkerRandom->IsDuplicateSensitive()));
+    }
+    else if (EdtRandom == pds->Edt()) {
+        // Worker → Random: 基础分布必须满足
+        const CDistributionSpecRandom *pdsRandom = CDistributionSpecRandom::PdsConvert(pds);
+
+        return (nullptr != m_pdsSegmentBase &&
+                m_pdsSegmentBase->FSatisfies(pds) &&
+                (IsDuplicateSensitive() || !pdsRandom->IsDuplicateSensitive()));
+    }
+
+    // 标准满足性逻辑
+    return EdtAny == pds->Edt() || EdtNonSingleton == pds->Edt() ||
+           EdtNonReplicated == pds->Edt();
+}
+```
+
+**使用场景**:
+```sql
+-- PostgreSQL 并行查询示例
+SET max_parallel_workers_per_gather = 4;
+
+SELECT COUNT(*) FROM large_table;
+
+-- 执行计划可能包含:
+-- Finalize Aggregate
+--   -> Gather
+--      -> Partial Aggregate
+--         -> Parallel Seq Scan  (WorkerRandom 分布)
+--            Workers: 4 per segment
+```
+
+**两级并行性示例**:
+```
+数据总量: 1TB
+Segments: 8 个
+Workers per segment: 4 个
+Total parallelism: 8 × 4 = 32 路并行
+
+数据流:
+1TB 数据
+  ├─ Segment 0: 125GB (基础分布: Random/Hashed)
+  │   ├─ Worker 0: ~31GB (WorkerRandom)
+  │   ├─ Worker 1: ~31GB
+  │   ├─ Worker 2: ~31GB
+  │   └─ Worker 3: ~31GB
+  ├─ Segment 1: 125GB
+  │   └─ 4 Workers...
+  └─ ...
+```
+
+**与 Random 的区别**:
+
+| 特性 | EdtRandom | EdtWorkerRandom |
+|-----|-----------|-----------------|
+| **分布级别** | Segment 级别 | Segment + Worker 两级 |
+| **并行度** | Segment 数量 | Segment × Worker 数量 |
+| **使用场景** | 跨节点分布 | 节点内并行查询 |
+| **基础分布** | 无 | 有 `m_pdsSegmentBase` |
+| **Worker 数量** | 无 | 有 `m_ulWorkers` |
+
+---
 
 ### EdtUniversal (通用分布)
 
@@ -415,6 +560,7 @@ SELECT *, ROW_NUMBER() OVER (PARTITION BY dept) FROM employees;
 **关键点**: 窗口函数的 PARTITION BY 决定了所需的分布
 
 ---
+
 
 ## 满足性检查流程
 
