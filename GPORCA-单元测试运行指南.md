@@ -130,7 +130,7 @@ cd /path/to/cloudberry/src/backend/gporca/build
 
 ## 不同构建类型
 
-### Debug 构建（开发推荐）
+### Debug 构建（开发推荐!!!）
 
 Debug 模式包含更严格的断言检查，更容易发现问题：
 
@@ -138,7 +138,7 @@ Debug 模式包含更严格的断言检查，更容易发现问题：
 cd /path/to/cloudberry/src/backend/gporca
 
 # 配置 Debug 构建
-cmake -GNinja -D CMAKE_BUILD_TYPE=Debug -H. -Bbuild.debug
+cmake -GNinja   -D CMAKE_BUILD_TYPE=Debug   -D CMAKE_POLICY_VERSION_MINIMUM=3.5   -H. -Bbuild.debug
 
 # 编译
 ninja -C build.debug
